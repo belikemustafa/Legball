@@ -4,7 +4,40 @@ import type { CustomPlayerModel } from './assets';
 import type { TeamId } from './constants';
 import { hexToNum, type PlayerRole, type TeamDef } from './data';
 
-export type PlayerAnimState = 'idle' | 'run' | 'sprint' | 'dribble' | 'pass' | 'kick' | 'dive';
+export type PlayerAnimState =
+  | 'idle'
+  | 'run'
+  | 'run_diag'
+  | 'sprint'
+  | 'dribble'
+  | 'pass'
+  | 'kick'
+  | 'header'
+  | 'spin'
+  | 'receive'
+  | 'stumble'
+  | 'trip'
+  | 'slide_tackle'
+  | 'celebrate'
+  | 'gk_sidestep'
+  | 'dive'
+  | 'catch'
+  | 'gk_scoop'
+  | 'throw_in';
+
+export type ActionAnimState =
+  | 'pass'
+  | 'kick'
+  | 'header'
+  | 'spin'
+  | 'receive'
+  | 'stumble'
+  | 'trip'
+  | 'slide_tackle'
+  | 'dive'
+  | 'catch'
+  | 'gk_scoop'
+  | 'throw_in';
 
 export interface ProceduralLimbs {
   bodyPivot: THREE.Group;
@@ -20,6 +53,7 @@ export interface PlayerRig {
   mixer: THREE.AnimationMixer | null;
   actions: Partial<Record<PlayerAnimState, THREE.AnimationAction>>;
   activeAnim: PlayerAnimState | null;
+  locoState: 'idle' | 'run' | 'sprint' | 'dribble' | 'gk_sidestep';
   procedural: ProceduralLimbs | null;
   selectionRing: THREE.Mesh;
   overheadMarker: THREE.Mesh;
@@ -38,17 +72,35 @@ export interface FootballPlayer {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   facing: number;
+  visualFacing: number;
+  turnTilt: number;
   stamina: number;
   stridePhase: number;
-  kickTimer: number;
-  kickKind: 'pass' | 'shot';
+  actionState: ActionAnimState | null;
+  actionTimer: number;
+  celebrateTimer: number;
+  gkReactionTimer: number;
   diveDir: number;
-  diveTimer: number;
   rig: PlayerRig;
 }
 
 const SKIN_TONES = [0xf2c29b, 0xdca57c, 0xb87a52, 0x7c4b31, 0xe8b48a];
 const HAIR_COLORS = [0x1c1816, 0x3b2618, 0x5b3b22, 0x111216];
+
+const ONE_SHOT_STATES = new Set<PlayerAnimState>([
+  'pass',
+  'kick',
+  'header',
+  'spin',
+  'receive',
+  'stumble',
+  'trip',
+  'slide_tackle',
+  'dive',
+  'catch',
+  'gk_scoop',
+  'throw_in',
+]);
 
 function matchClipForState(
   clips: THREE.AnimationClip[],
@@ -56,13 +108,25 @@ function matchClipForState(
 ): THREE.AnimationClip | undefined {
   const lower = clips.map((c) => ({ clip: c, name: c.name.toLowerCase() }));
   const patterns: Record<PlayerAnimState, string[]> = {
-    idle: ['idle', 'stand', 'receive'],
-    run: ['run', 'jog'],
-    sprint: ['sprint', 'fast', 'run', 'jog'],
+    idle: ['idle'],
+    run: ['run'],
+    run_diag: ['rundiagonal', 'diagonal'],
+    sprint: ['sprint', 'fast'],
     dribble: ['dribble'],
-    pass: ['pass', 'chip', 'kick'],
-    kick: ['kick', 'strike', 'shoot'],
-    dive: ['dive', 'body block', 'save', 'catch'],
+    pass: ['pass', 'chip'],
+    kick: ['kick', 'strike'],
+    header: ['header'],
+    spin: ['spin'],
+    receive: ['receive'],
+    stumble: ['stumble'],
+    trip: ['trip'],
+    slide_tackle: ['slidetackle', 'slide'],
+    celebrate: ['celebrate'],
+    gk_sidestep: ['gksidestep', 'sidestep'],
+    dive: ['dive', 'body block'],
+    catch: ['catch'],
+    gk_scoop: ['gkscoop', 'scoop'],
+    throw_in: ['throwin', 'throw'],
   };
   for (const kw of patterns[state]) {
     const exact = lower.find((entry) => entry.name === kw);
@@ -159,13 +223,33 @@ function createRiggedPlayerRig(
 
   const mixer = new THREE.AnimationMixer(modelRoot);
   const actions: Partial<Record<PlayerAnimState, THREE.AnimationAction>> = {};
-  const states: PlayerAnimState[] = ['idle', 'run', 'sprint', 'dribble', 'pass', 'kick', 'dive'];
+  const allStates: PlayerAnimState[] = [
+    'idle',
+    'run',
+    'run_diag',
+    'sprint',
+    'dribble',
+    'pass',
+    'kick',
+    'header',
+    'spin',
+    'receive',
+    'stumble',
+    'trip',
+    'slide_tackle',
+    'celebrate',
+    'gk_sidestep',
+    'dive',
+    'catch',
+    'gk_scoop',
+    'throw_in',
+  ];
 
-  for (const st of states) {
+  for (const st of allStates) {
     const clip = matchClipForState(playerTemplate.animations, st);
     if (!clip) continue;
     const action = mixer.clipAction(clip);
-    if (st === 'kick' || st === 'pass' || st === 'dive') {
+    if (ONE_SHOT_STATES.has(st)) {
       action.setLoop(THREE.LoopOnce, 1);
       action.clampWhenFinished = true;
     } else {
@@ -189,6 +273,7 @@ function createRiggedPlayerRig(
     mixer,
     actions,
     activeAnim,
+    locoState: 'idle',
     procedural: null,
     selectionRing,
     overheadMarker,
@@ -299,6 +384,7 @@ function createProceduralPlayerRig(
     mixer: null,
     actions: {},
     activeAnim: null,
+    locoState: 'idle',
     procedural: { bodyPivot, leftArm, rightArm, leftLeg, rightLeg },
     selectionRing,
     overheadMarker,
@@ -332,21 +418,45 @@ export function disposePlayerRig(rig: PlayerRig): void {
   });
 }
 
-function transitionToAnim(rig: PlayerRig, nextState: PlayerAnimState, fadeSeconds = 0.14): void {
+export function triggerPlayerAction(
+  player: FootballPlayer,
+  state: ActionAnimState,
+  fallbackDuration = 0.45
+): void {
+  const action = player.rig.actions[state];
+  const clipDur = action ? action.getClip().duration : fallbackDuration;
+  player.actionState = state;
+  player.actionTimer = Math.min(clipDur * 0.92, Math.max(0.28, fallbackDuration));
+}
+
+function lerpAngle(current: number, target: number, alpha: number): number {
+  let diff = target - current;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return current + diff * alpha;
+}
+
+/**
+ * Smooth non-warping fadeOut/fadeIn transition that never snaps or resets running strides.
+ */
+function smoothCrossfade(rig: PlayerRig, nextState: PlayerAnimState, fadeSeconds: number): void {
   const nextAction = rig.actions[nextState] ?? rig.actions.run ?? rig.actions.idle;
-  if (!nextAction) return;
+  if (!nextAction || rig.activeAnim === nextState) return;
 
-  if (rig.activeAnim === nextState) return;
   const prevAction = rig.activeAnim ? rig.actions[rig.activeAnim] : undefined;
-
-  nextAction.reset();
-  nextAction.setEffectiveTimeScale(1);
-  nextAction.setEffectiveWeight(1);
-  nextAction.play();
-
   if (prevAction && prevAction !== nextAction) {
-    prevAction.crossFadeTo(nextAction, fadeSeconds, true);
+    prevAction.fadeOut(fadeSeconds);
   }
+
+  if (ONE_SHOT_STATES.has(nextState)) {
+    nextAction.reset();
+  } else if (!nextAction.isRunning()) {
+    nextAction.reset();
+  }
+
+  nextAction.enabled = true;
+  nextAction.setEffectiveWeight(1);
+  nextAction.fadeIn(fadeSeconds).play();
   rig.activeAnim = nextState;
 }
 
@@ -360,8 +470,18 @@ export function updatePlayerAnimation(
   const { rig } = player;
   const speed = Math.hypot(player.vel.x, player.vel.z);
 
+  // Smooth rotational damping & subtle athletic banking into tight turns
+  const prevVisual = player.visualFacing;
+  player.visualFacing = lerpAngle(player.visualFacing, player.facing, Math.min(1, dt * 13.0));
+  let angleDelta = player.visualFacing - prevVisual;
+  while (angleDelta > Math.PI) angleDelta -= Math.PI * 2;
+  while (angleDelta < -Math.PI) angleDelta += Math.PI * 2;
+  const targetTilt = THREE.MathUtils.clamp(-angleDelta * 3.0, -0.13, 0.13);
+  player.turnTilt = THREE.MathUtils.lerp(player.turnTilt, targetTilt, Math.min(1, dt * 10));
+
   rig.root.position.copy(player.pos);
-  rig.modelRoot.rotation.y = player.facing;
+  rig.modelRoot.rotation.y = player.visualFacing;
+  rig.modelRoot.rotation.z = player.turnTilt;
 
   rig.selectionRing.visible = isSelected;
   rig.overheadMarker.visible = isSelected;
@@ -370,49 +490,75 @@ export function updatePlayerAnimation(
     rig.overheadMarker.rotation.y = elapsed * 1.4;
   }
 
-  if (player.kickTimer > 0) {
-    player.kickTimer = Math.max(0, player.kickTimer - dt);
+  if (player.actionTimer > 0) {
+    player.actionTimer = Math.max(0, player.actionTimer - dt);
+    if (player.actionTimer === 0) {
+      player.actionState = null;
+    }
   }
-  if (player.diveTimer > 0) {
-    player.diveTimer = Math.max(0, player.diveTimer - dt);
+  if (player.celebrateTimer > 0) {
+    player.celebrateTimer = Math.max(0, player.celebrateTimer - dt);
+  }
+  if (player.gkReactionTimer > 0) {
+    player.gkReactionTimer = Math.max(0, player.gkReactionTimer - dt);
   }
 
   if (rig.mixer) {
-    let desired: PlayerAnimState = 'idle';
-    if (player.diveTimer > 0 && rig.actions.dive) {
-      desired = 'dive';
-    } else if (player.kickTimer > 0 && player.kickKind === 'pass' && rig.actions.pass) {
-      desired = 'pass';
-    } else if (player.kickTimer > 0 && rig.actions.kick) {
-      desired = 'kick';
-    } else if (hasBall && speed > 0.45 && rig.actions.dribble) {
-      desired = 'dribble';
-    } else if (speed > 8.2 && rig.actions.sprint) {
-      desired = 'sprint';
-    } else if (speed > 0.45 && (rig.actions.run || rig.actions.sprint)) {
-      desired = rig.actions.run ? 'run' : 'sprint';
+    let desired: PlayerAnimState;
+    let fadeTime = 0.22;
+
+    if (player.actionState && rig.actions[player.actionState]) {
+      desired = player.actionState;
+      fadeTime = desired === 'dive' || desired === 'slide_tackle' || desired === 'header' ? 0.09 : 0.13;
+    } else if (player.celebrateTimer > 0 && rig.actions.celebrate) {
+      desired = 'celebrate';
+      fadeTime = 0.18;
+    } else {
+      // Locomotion state with hysteresis so speed fluctuations never cause jitter
+      let loco = rig.locoState;
+      if (player.isKeeper && speed > 0.35 && speed < 4.5 && rig.actions.gk_sidestep) {
+        loco = 'gk_sidestep';
+      } else if (speed < 0.35) {
+        loco = 'idle';
+      } else if (hasBall && speed > 0.5 && rig.actions.dribble) {
+        loco = 'dribble';
+      } else if (speed > 8.4 || (loco === 'sprint' && speed > 7.3)) {
+        loco = rig.actions.sprint ? 'sprint' : 'run';
+      } else if (speed > 0.65 || loco !== 'idle') {
+        loco = 'run';
+      }
+      rig.locoState = loco;
+      desired = loco;
+      fadeTime = loco === 'idle' ? 0.24 : 0.20;
     }
 
-    const isAction = desired === 'kick' || desired === 'pass' || desired === 'dive';
-    transitionToAnim(rig, desired, isAction ? 0.08 : 0.16);
+    smoothCrossfade(rig, desired, fadeTime);
 
     const activeAction = rig.activeAnim ? rig.actions[rig.activeAnim] : undefined;
-    if (
-      activeAction &&
-      (rig.activeAnim === 'run' || rig.activeAnim === 'sprint' || rig.activeAnim === 'dribble')
-    ) {
-      activeAction.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 6.0, 0.7, 1.55));
+    if (activeAction) {
+      if (desired === 'run' || desired === 'dribble') {
+        activeAction.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 5.8, 0.72, 1.45));
+      } else if (desired === 'sprint') {
+        activeAction.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 8.5, 0.85, 1.35));
+      } else if (desired === 'celebrate') {
+        activeAction.setEffectiveTimeScale(1.05);
+      } else if (desired === 'gk_sidestep') {
+        activeAction.setEffectiveTimeScale(THREE.MathUtils.clamp(speed / 3.4, 0.75, 1.45));
+      } else {
+        activeAction.setEffectiveTimeScale(1.0);
+      }
     }
 
     rig.mixer.update(dt);
     return;
   }
 
+  // Procedural fallback path
   const proc = rig.procedural;
   if (!proc) return;
 
-  if (player.diveTimer > 0) {
-    const diveAmount = Math.sin(Math.min(1, player.diveTimer / 0.55) * Math.PI);
+  if (player.actionState === 'dive' && player.actionTimer > 0) {
+    const diveAmount = Math.sin(Math.min(1, player.actionTimer / 0.6) * Math.PI);
     proc.bodyPivot.rotation.z = player.diveDir * diveAmount * 1.25;
     proc.bodyPivot.position.y = diveAmount * 0.45;
     proc.leftArm.rotation.x = -2.4 * diveAmount;
@@ -442,8 +588,8 @@ export function updatePlayerAnimation(
     proc.bodyPivot.position.y = THREE.MathUtils.lerp(proc.bodyPivot.position.y, 0, Math.min(1, dt * 10));
   }
 
-  if (player.kickTimer > 0) {
-    const k = Math.sin((player.kickTimer / 0.24) * Math.PI);
+  if ((player.actionState === 'kick' || player.actionState === 'pass') && player.actionTimer > 0) {
+    const k = Math.sin(Math.min(1, player.actionTimer / 0.35) * Math.PI);
     proc.rightLeg.rotation.x = -1.15 * k;
     proc.leftArm.rotation.x = -0.55 * k;
   }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { BALL_RADIUS, GOAL_DEPTH, GOAL_HEIGHT, HALF_GOAL_W } from './constants';
-import { createLedBannerTexture } from './textures';
+import { createLedBannerTexture, createStadiumSeatTexture } from './textures';
 
 export interface CustomPlayerModel {
   scene: THREE.Object3D;
@@ -14,6 +14,7 @@ export interface LoadedAssets {
   stadium: THREE.Object3D;
   playerTemplate: CustomPlayerModel | null;
   ledTexture: THREE.CanvasTexture;
+  envTexture: THREE.Texture;
 }
 
 function enableShadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
@@ -54,6 +55,56 @@ function buildFallbackGoal(): THREE.Object3D {
   group.add(left, right, bar, net);
   enableShadows(group, true, false);
   return group;
+}
+
+/**
+ * Generates an offscreen night-stadium PMREM environment cubemap for realistic PBR reflections.
+ */
+function createNightStadiumEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  const envScene = new THREE.Scene();
+
+  // Sky / Turf ambient dome
+  const domeGeo = new THREE.SphereGeometry(40, 24, 16);
+  const skyMat = new THREE.MeshBasicMaterial({ color: 0x101829, side: THREE.BackSide });
+  envScene.add(new THREE.Mesh(domeGeo, skyMat));
+
+  // Subtle green pitch bounce below
+  const turfBounce = new THREE.Mesh(
+    new THREE.CircleGeometry(32, 24),
+    new THREE.MeshBasicMaterial({ color: 0x265e1a })
+  );
+  turfBounce.rotation.x = -Math.PI / 2;
+  turfBounce.position.y = -6;
+  envScene.add(turfBounce);
+
+  // Bright stadium floodlight panels for realistic rim & leather highlights
+  const panelGeo = new THREE.PlaneGeometry(8, 2.8);
+  const panelMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  for (const x of [-20, -7, 7, 20]) {
+    for (const z of [-22, 22]) {
+      const p = new THREE.Mesh(panelGeo, panelMat);
+      p.position.set(x, 16, z);
+      p.lookAt(0, 0, 0);
+      envScene.add(p);
+    }
+  }
+
+  // Cyan/violet LED horizon ring reflection
+  const ledRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(30, 30, 1.5, 32, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.BackSide })
+  );
+  ledRing.position.y = 2;
+  envScene.add(ledRing);
+
+  const rt = pmrem.fromScene(envScene, 0.04);
+  pmrem.dispose();
+  domeGeo.dispose();
+  skyMat.dispose();
+  return rt.texture;
 }
 
 async function loadOptionalGLB(loader: GLTFLoader, url: string): Promise<GLTF | null> {
@@ -98,6 +149,9 @@ export async function loadGameAssets(
   const loader = new GLTFLoader();
   const ledTexture = createLedBannerTexture();
   ledTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const seatTexture = createStadiumSeatTexture();
+  seatTexture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const envTexture = createNightStadiumEnvironment(renderer);
 
   const base = import.meta.env.BASE_URL;
   const [ballGltf, goalGltf, stadiumGltf, playerGltf] = await Promise.all([
@@ -126,19 +180,22 @@ export async function loadGameAssets(
         mat.map = ledTexture;
         mat.emissiveMap = ledTexture;
         mat.emissive = new THREE.Color(0xffffff);
-        mat.emissiveIntensity = mat.name === 'mat_led_ribbon' ? 1.45 : 1.25;
-        mat.roughness = 0.35;
+        mat.emissiveIntensity = mat.name === 'mat_led_ribbon' ? 1.55 : 1.35;
+        mat.roughness = 0.32;
+        mat.needsUpdate = true;
+      } else if (mat.name === 'mat_stad_seat_dark') {
+        mat.map = seatTexture;
+        mat.roughness = 0.78;
         mat.needsUpdate = true;
       } else if (mat.name === 'mat_stad_floodlight') {
-        mat.emissive = new THREE.Color(0xfff8ea);
-        mat.emissiveIntensity = 3.2;
+        mat.emissive = new THREE.Color(0xfffaf0);
+        mat.emissiveIntensity = 4.2;
       }
     }
   });
 
   const playerTemplate = playerGltf ? normalizePlayerModel(playerGltf) : null;
 
-  // Pre-compile shaders cleanly to minimize frame hitches
   try {
     await renderer.compileAsync(football, camera, scene);
     await renderer.compileAsync(goalTemplate, camera, scene);
@@ -147,7 +204,7 @@ export async function loadGameAssets(
       await renderer.compileAsync(playerTemplate.scene, camera, scene);
     }
   } catch {
-    // Non-fatal if compileAsync is unsupported on a given driver
+    // Non-fatal if compileAsync is unsupported
   }
 
   return {
@@ -156,5 +213,6 @@ export async function loadGameAssets(
     stadium,
     playerTemplate,
     ledTexture,
+    envTexture,
   };
 }

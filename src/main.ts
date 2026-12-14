@@ -1,6 +1,13 @@
 import './style.css';
-import { FORMATIONS, TACTICAL_STYLES, type FormationId, type TacticalStyleId } from './game/data';
+import {
+  FORMATIONS,
+  TACTICAL_STYLES,
+  type CameraMode,
+  type FormationId,
+  type TacticalStyleId,
+} from './game/data';
 import { FootballGame } from './game/engine';
+import { enterMobileFullscreen, isTouchDevice, toggleFullscreen } from './game/input';
 import { GameMenuController } from './hud/menu';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -12,6 +19,8 @@ const pauseStyleChips = document.getElementById('pause-style-chips')!;
 
 const btnCamera = document.getElementById('btn-camera') as HTMLButtonElement;
 const btnMute = document.getElementById('btn-mute') as HTMLButtonElement;
+const btnFs = document.getElementById('btn-fs') as HTMLButtonElement;
+const menuBtnFs = document.getElementById('menu-btn-fs') as HTMLButtonElement;
 const btnPause = document.getElementById('btn-pause') as HTMLButtonElement;
 const btnExitMenu = document.getElementById('btn-exit-menu') as HTMLButtonElement;
 const btnReset = document.getElementById('btn-reset-match') as HTMLButtonElement;
@@ -26,10 +35,23 @@ const syncMuteUI = (muted: boolean) => {
   menuCtrl.syncMuteButton(muted);
 };
 
-const syncCameraUI = (mode: 'broadcast' | 'follow') => {
-  const isFollow = mode === 'follow';
-  btnCamera.textContent = isFollow ? 'CAM: FOLLOW' : 'CAM: BROADCAST';
-  btnCamera.setAttribute('aria-pressed', String(isFollow));
+const syncCameraUI = (mode: CameraMode) => {
+  btnCamera.textContent =
+    mode === 'follow' ? 'CAM: FOLLOW' : mode === 'broadcast_wide' ? 'CAM: WIDE' : 'CAM: BROADCAST';
+};
+
+const openPauseMenu = () => {
+  if (!inMatch || dialog.open) return;
+  game.setPaused(true);
+  dialogKicker.textContent = 'TEAM MANAGEMENT & OPTIONS';
+  dialogTitle.textContent = 'MATCH PAUSED';
+  renderPauseTactics();
+  dialog.showModal();
+};
+
+const closePauseMenu = () => {
+  if (!dialog.open) return;
+  dialog.close();
 };
 
 const game = new FootballGame(
@@ -55,8 +77,38 @@ const game = new FootballGame(
     minimapCanvas: document.getElementById('minimap-canvas') as HTMLCanvasElement,
   },
   {
+    container: document.getElementById('touch-controls')!,
+    joyZone: document.getElementById('touch-joy-zone')!,
+    joyKnob: document.getElementById('touch-joy-knob')!,
+    btnShoot: document.getElementById('touch-btn-shoot') as HTMLButtonElement,
+    btnPass: document.getElementById('touch-btn-pass') as HTMLButtonElement,
+    btnChip: document.getElementById('touch-btn-chip') as HTMLButtonElement,
+    btnSkill: document.getElementById('touch-btn-skill') as HTMLButtonElement,
+    btnSprint: document.getElementById('touch-btn-sprint') as HTMLButtonElement,
+  },
+  {
     onQuickTacticChanged: (tactics) => {
       menuCtrl.syncQuickTactics(tactics);
+    },
+    onMenuBack: () => {
+      if (inMatch) {
+        if (dialog.open) closePauseMenu();
+        else openPauseMenu();
+      } else if (menuCtrl.isLobbyOpen()) {
+        menuCtrl.showHome();
+      }
+    },
+    onMenuQuickStart: () => {
+      if (!inMatch) {
+        const cfg = menuCtrl.getConfig();
+        inMatch = true;
+        menuCtrl.showMatchHud();
+        syncCameraUI(cfg.cameraMode);
+        game.startMatch(cfg);
+      }
+    },
+    onGamepadStatusChange: (connected, label) => {
+      menuCtrl.setGamepadConnected(connected, label);
     },
   }
 );
@@ -65,6 +117,9 @@ menuCtrl = new GameMenuController({
   onStartMatch: (cfg) => {
     inMatch = true;
     syncCameraUI(cfg.cameraMode);
+    if (isTouchDevice() || cfg.controlScheme === 'touch') {
+      void enterMobileFullscreen();
+    }
     game.startMatch(cfg);
   },
   onToggleAudio: () => {
@@ -72,6 +127,9 @@ menuCtrl = new GameMenuController({
     const muted = game.toggleMute();
     syncMuteUI(muted);
     return muted;
+  },
+  onControlSchemeChange: (scheme) => {
+    game.setControlScheme(scheme);
   },
 });
 
@@ -121,7 +179,7 @@ function renderPauseTactics(): void {
 }
 
 btnCamera.addEventListener('click', () => {
-  const mode = game.toggleCameraMode();
+  const mode = game.cycleCameraMode();
   syncCameraUI(mode);
   canvas.focus({ preventScroll: true });
 });
@@ -133,19 +191,14 @@ btnMute.addEventListener('click', () => {
   canvas.focus({ preventScroll: true });
 });
 
-const openPauseMenu = () => {
-  if (!inMatch || dialog.open) return;
-  game.setPaused(true);
-  dialogKicker.textContent = 'TEAM MANAGEMENT & OPTIONS';
-  dialogTitle.textContent = 'MATCH PAUSED';
-  renderPauseTactics();
-  dialog.showModal();
-};
+btnFs.addEventListener('click', () => {
+  void toggleFullscreen();
+  canvas.focus({ preventScroll: true });
+});
 
-const closePauseMenu = () => {
-  if (!dialog.open) return;
-  dialog.close();
-};
+menuBtnFs.addEventListener('click', () => {
+  void toggleFullscreen();
+});
 
 dialog.addEventListener('close', () => {
   if (inMatch) {
@@ -167,13 +220,6 @@ btnExitMenu.addEventListener('click', () => {
   closePauseMenu();
   game.returnToMenu();
   menuCtrl.showHome();
-});
-
-window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && inMatch && !dialog.open) {
-    e.preventDefault();
-    openPauseMenu();
-  }
 });
 
 window.addEventListener('beforeunload', () => {

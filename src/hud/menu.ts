@@ -6,6 +6,7 @@ import {
   getTacticalStyle,
   getTeamById,
   type CameraMode,
+  type ControlScheme,
   type DifficultyId,
   type FormationId,
   type MatchConfig,
@@ -13,12 +14,14 @@ import {
   type TeamColorId,
   type TeamDef,
 } from '../game/data';
+import { isTouchDevice } from '../game/input';
 
 export type LobbyTabId = 'teams' | 'tactics' | 'settings';
 
 export interface MenuControllerCallbacks {
   onStartMatch: (config: MatchConfig) => void;
   onToggleAudio: () => boolean;
+  onControlSchemeChange: (scheme: ControlScheme) => void;
 }
 
 export function renderJerseySvg(team: TeamDef, number = 10, compact = false): string {
@@ -48,6 +51,7 @@ export class GameMenuController {
   private readonly awayTeamCard = document.getElementById('away-team-card')!;
   private readonly clashBanner = document.getElementById('kit-clash-banner')!;
   private readonly lobbySummary = document.getElementById('lobby-summary')!;
+  private readonly gamepadBadge = document.getElementById('gamepad-badge')!;
 
   private readonly tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
   private readonly panels: Record<LobbyTabId, HTMLElement> = {
@@ -71,6 +75,7 @@ export class GameMenuController {
   private readonly valWidth = document.getElementById('val-width')!;
   private readonly valPress = document.getElementById('val-press')!;
 
+  private readonly controlChips = document.getElementById('control-chips')!;
   private readonly durationChips = document.getElementById('duration-chips')!;
   private readonly difficultyChips = document.getElementById('difficulty-chips')!;
   private readonly cameraChips = document.getElementById('camera-chips')!;
@@ -78,22 +83,33 @@ export class GameMenuController {
 
   constructor(callbacks: MenuControllerCallbacks) {
     this.callbacks = callbacks;
+    if (isTouchDevice()) {
+      this.config.controlScheme = 'touch';
+    }
     this.bindHomeEvents();
     this.bindLobbyEvents();
     this.renderAll();
   }
 
+  private animateEnter(el: HTMLElement): void {
+    el.classList.add('is-entering');
+    el.hidden = false;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => el.classList.remove('is-entering'));
+    });
+  }
+
   showHome(): void {
-    this.screenHome.hidden = false;
     this.screenLobby.hidden = true;
     this.matchHud.hidden = true;
+    this.animateEnter(this.screenHome);
     this.renderHomePreview();
   }
 
   showLobby(initialTab: LobbyTabId = 'teams'): void {
     this.screenHome.hidden = true;
-    this.screenLobby.hidden = false;
     this.matchHud.hidden = true;
+    this.animateEnter(this.screenLobby);
     this.selectTab(initialTab);
     this.renderAll();
   }
@@ -102,6 +118,21 @@ export class GameMenuController {
     this.screenHome.hidden = true;
     this.screenLobby.hidden = true;
     this.matchHud.hidden = false;
+  }
+
+  isLobbyOpen(): boolean {
+    return !this.screenLobby.hidden;
+  }
+
+  setGamepadConnected(connected: boolean, label: string): void {
+    this.gamepadBadge.hidden = !connected;
+    if (connected) {
+      this.gamepadBadge.textContent = label.toLowerCase().includes('xbox')
+        ? 'XBOX PAD READY'
+        : label.toLowerCase().includes('dual') || label.toLowerCase().includes('playstation')
+          ? 'CONTROLLER READY'
+          : 'JOYSTICK READY';
+    }
   }
 
   syncQuickTactics(tactics: TacticsConfig): void {
@@ -365,6 +396,27 @@ export class GameMenuController {
   }
 
   private renderSettingsControls(): void {
+    const controls: Array<{ id: ControlScheme; label: string }> = [
+      { id: 'auto', label: 'AUTO DETECT' },
+      { id: 'keyboard', label: 'KEYBOARD ONLY' },
+      { id: 'mouse_keyboard', label: 'MOUSE + KEYS' },
+      { id: 'gamepad', label: 'JOYSTICK ONLY' },
+      { id: 'touch', label: 'MOBILE TOUCH' },
+    ];
+    this.controlChips.innerHTML = controls
+      .map(
+        (c) =>
+          `<button type="button" class="fc-chip" data-ctrl="${c.id}" aria-pressed="${c.id === this.config.controlScheme}">${c.label}</button>`
+      )
+      .join('');
+    this.controlChips.querySelectorAll<HTMLButtonElement>('[data-ctrl]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.config.controlScheme = btn.dataset.ctrl as ControlScheme;
+        this.callbacks.onControlSchemeChange(this.config.controlScheme);
+        this.renderSettingsControls();
+      });
+    });
+
     const durations = [
       { sec: 180, label: '3 MIN' },
       { sec: 300, label: '5 MIN' },
@@ -405,6 +457,7 @@ export class GameMenuController {
 
     const cams: Array<{ id: CameraMode; label: string }> = [
       { id: 'broadcast', label: 'BROADCAST' },
+      { id: 'broadcast_wide', label: 'BROADCAST WIDE' },
       { id: 'follow', label: 'DYNAMIC FOLLOW' },
     ];
     this.cameraChips.innerHTML = cams
@@ -429,7 +482,6 @@ export class GameMenuController {
     const pw = w - pad * 2;
     const ph = h - pad * 2;
 
-    // Alternating dark grass vertical pitch (attacking upward)
     ctx.fillStyle = '#1b4722';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 10; i++) {
@@ -437,7 +489,6 @@ export class GameMenuController {
       ctx.fillRect(pad, pad + (ph / 10) * i, pw, ph / 10);
     }
 
-    // Pitch lines
     ctx.strokeStyle = 'rgba(255,255,255,0.36)';
     ctx.lineWidth = 1.4;
     ctx.strokeRect(pad, pad, pw, ph);
@@ -457,7 +508,6 @@ export class GameMenuController {
     const widthScale = 0.78 + (this.config.homeTactics.width / 100) * 0.36;
 
     for (const slot of slots) {
-      // Map Home nx [-0.47..0] -> bottom half to top attack, nz [-0.42..0.42] -> left/right
       const adjNx = slot.role === 'gk' ? slot.nx : Math.min(-0.02, slot.nx + depthShift);
       const adjNz = slot.nz * widthScale;
 

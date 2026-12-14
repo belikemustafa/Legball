@@ -2,7 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>LEGBALL | 11v11 Football</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,7 +24,7 @@
       <canvas
         id="game-canvas"
         role="application"
-        aria-label="3D 11v11 football match pitch — WASD to move, Shift to sprint, Space to shoot or tackle, Click to pass or switch player"
+        aria-label="3D 11v11 football match pitch — WASD or joystick to move, Shift to sprint, Space to shoot or tackle, J or Click to pass"
         tabindex="0"
       ></canvas>
 
@@ -41,9 +47,13 @@
             </div>
           </div>
 
-          <button type="button" id="menu-btn-mute" class="fc-btn fc-btn-subtle" aria-pressed="false">
-            AUDIO: ON
-          </button>
+          <div class="topbar-actions">
+            <span id="gamepad-badge" class="gamepad-badge" hidden>GAMEPAD READY</span>
+            <button type="button" id="menu-btn-fs" class="fc-btn fc-btn-subtle">FULLSCREEN</button>
+            <button type="button" id="menu-btn-mute" class="fc-btn fc-btn-subtle" aria-pressed="false">
+              AUDIO: ON
+            </button>
+          </div>
         </header>
 
         <div class="home-body">
@@ -69,15 +79,13 @@
             <button type="button" class="fc-tile" data-nav="settings">
               <span class="tile-kicker">RULES &amp; INPUTS</span>
               <span class="tile-title">MATCH SETTINGS</span>
-              <span class="tile-desc">Match length, AI difficulty &amp; controls</span>
+              <span class="tile-desc">Keyboard, joystick, mobile touch &amp; camera</span>
             </button>
           </nav>
 
           <aside class="home-matchup-card" aria-label="Current Matchup">
             <div class="matchup-eyebrow">NEXT FIXTURE · 11V11</div>
-            <div class="matchup-row" id="home-preview-strip">
-              <!-- Populated by menu.ts -->
-            </div>
+            <div class="matchup-row" id="home-preview-strip"></div>
           </aside>
         </div>
       </section>
@@ -173,7 +181,7 @@
                 </div>
 
                 <div class="control-group">
-                  <div class="group-label">TACTICAL GAMEPLAN (HOTKEYS 1–5 IN MATCH)</div>
+                  <div class="group-label">TACTICAL GAMEPLAN (HOTKEYS 1–5 / D-PAD IN MATCH)</div>
                   <div class="style-list" id="tactic-style-list"></div>
                   <p class="style-desc" id="tactic-style-desc"></p>
                 </div>
@@ -211,7 +219,12 @@
           <div class="lobby-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
             <div class="settings-grid">
               <div class="settings-card">
-                <h3 class="settings-title">MATCH RULES</h3>
+                <h3 class="settings-title">MATCH RULES &amp; INPUT</h3>
+
+                <div class="control-group">
+                  <div class="group-label">CONTROL SCHEME</div>
+                  <div class="chip-row" id="control-chips"></div>
+                </div>
 
                 <div class="control-group">
                   <div class="group-label">MATCH LENGTH</div>
@@ -232,13 +245,14 @@
               <div class="settings-card">
                 <h3 class="settings-title">CONTROLS</h3>
                 <dl class="keybind-table">
-                  <div><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or Arrows</dd></div>
-                  <div><dt>Sprint</dt><dd>Hold <kbd>Shift</kbd></dd></div>
-                  <div><dt>Aim Pass / Shot</dt><dd>Mouse Cursor</dd></div>
-                  <div><dt>Pass / Switch Player</dt><dd><kbd>Left Click</kbd> (or <kbd>Q</kbd>)</dd></div>
-                  <div><dt>Shoot / Tackle</dt><dd>Hold &amp; Release <kbd>Space</kbd></dd></div>
-                  <div><dt>Quick Tactics</dt><dd><kbd>1</kbd>–<kbd>5</kbd> Live D-Pad Presets</dd></div>
-                  <div><dt>Pause &amp; Tactics</dt><dd><kbd>Esc</kbd></dd></div>
+                  <div><dt>Move / Aim</dt><dd><kbd>WASD</kbd> / Arrows / Left Stick</dd></div>
+                  <div><dt>Sprint</dt><dd><kbd>Shift</kbd> / <kbd>RB</kbd> / <kbd>RT</kbd></dd></div>
+                  <div><dt>Pass / Switch</dt><dd><kbd>J</kbd> / <kbd>Enter</kbd> / Click / <kbd>A</kbd></dd></div>
+                  <div><dt>Chip / Lob</dt><dd><kbd>K</kbd> / <kbd>C</kbd> / Right-Click / <kbd>Y</kbd></dd></div>
+                  <div><dt>Shoot / Tackle</dt><dd><kbd>Space</kbd> / <kbd>L</kbd> / <kbd>B</kbd></dd></div>
+                  <div><dt>Skill Spin / Slide</dt><dd><kbd>E</kbd> / <kbd>X</kbd></dd></div>
+                  <div><dt>Quick Switch</dt><dd><kbd>Q</kbd> / <kbd>Tab</kbd> / <kbd>LB</kbd></dd></div>
+                  <div><dt>Tactics / Pause</dt><dd><kbd>1</kbd>–<kbd>5</kbd> / D-Pad · <kbd>Esc</kbd> / Start</dd></div>
                 </dl>
               </div>
             </div>
@@ -267,8 +281,9 @@
         </header>
 
         <div class="top-controls" role="toolbar" aria-label="Match controls">
-          <button type="button" id="btn-camera" class="fc-btn fc-btn-hud" aria-pressed="false">CAM: BROADCAST</button>
+          <button type="button" id="btn-camera" class="fc-btn fc-btn-hud">CAM: BROADCAST</button>
           <button type="button" id="btn-mute" class="fc-btn fc-btn-hud" aria-pressed="false">SFX: ON</button>
+          <button type="button" id="btn-fs" class="fc-btn fc-btn-hud">FS</button>
           <button type="button" id="btn-pause" class="fc-btn fc-btn-hud">PAUSE</button>
         </div>
 
@@ -293,7 +308,7 @@
             <div class="stamina-fill" id="stamina-fill"></div>
           </div>
           <p class="controls-hint">
-            1–5: Tactics | WASD: Move | SHIFT: Sprint | CLICK: Pass | SPACE: Shoot
+            WASD/Stick: Move · SHIFT: Sprint · J/Click: Pass · SPACE: Shoot · E: Spin/Slide
           </p>
         </section>
 
@@ -313,13 +328,30 @@
           <div class="minimap-frame">
             <canvas
               id="minimap-canvas"
-              width="230"
-              height="142"
+              width="220"
+              height="136"
               role="img"
               aria-label="22-player tactical pitch minimap"
             ></canvas>
           </div>
         </aside>
+
+        <!-- MOBILE ON-SCREEN TOUCH CONTROLS -->
+        <div id="touch-controls" class="touch-controls" hidden aria-label="Touch gameplay controls">
+          <div id="touch-joy-zone" class="touch-joy-zone">
+            <div class="touch-joy-ring">
+              <div id="touch-joy-knob" class="touch-joy-knob"></div>
+            </div>
+          </div>
+
+          <div class="touch-buttons-cluster">
+            <button type="button" id="touch-btn-sprint" class="touch-btn touch-btn-sprint">SPRINT</button>
+            <button type="button" id="touch-btn-skill" class="touch-btn touch-btn-skill">SPIN</button>
+            <button type="button" id="touch-btn-chip" class="touch-btn touch-btn-chip">CHIP</button>
+            <button type="button" id="touch-btn-pass" class="touch-btn touch-btn-pass">PASS</button>
+            <button type="button" id="touch-btn-shoot" class="touch-btn touch-btn-shoot">SHOOT</button>
+          </div>
+        </div>
       </div>
 
       <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>

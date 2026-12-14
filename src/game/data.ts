@@ -286,7 +286,8 @@ export interface TacticsConfig {
 }
 
 export type DifficultyId = 'amateur' | 'pro' | 'world_class';
-export type CameraMode = 'broadcast' | 'follow';
+export type CameraMode = 'broadcast' | 'broadcast_wide' | 'follow';
+export type ControlScheme = 'auto' | 'keyboard' | 'mouse_keyboard' | 'gamepad' | 'touch';
 
 export interface MatchConfig {
   homeTeam: TeamColorId;
@@ -296,6 +297,7 @@ export interface MatchConfig {
   durationSeconds: number;
   difficulty: DifficultyId;
   cameraMode: CameraMode;
+  controlScheme: ControlScheme;
 }
 
 export const DEFAULT_MATCH_CONFIG: MatchConfig = {
@@ -318,4 +320,5 @@ export const DEFAULT_MATCH_CONFIG: MatchConfig = {
   durationSeconds: 180,
   difficulty: 'pro',
   cameraMode: 'broadcast',
+  controlScheme: 'auto',
 };
