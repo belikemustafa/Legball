@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { CustomPlayerModel } from './assets';
-import { TEAM_COLORS, type TeamId } from './constants';
+import type { TeamId } from './constants';
+import { hexToNum, type PlayerRole, type TeamDef } from './data';
 
-export type PlayerRole = 'gk' | 'def' | 'mid' | 'fwd';
 export type PlayerAnimState = 'idle' | 'run' | 'sprint' | 'dribble' | 'pass' | 'kick' | 'dive';
 
 export interface ProceduralLimbs {
@@ -29,7 +29,11 @@ export interface FootballPlayer {
   id: number;
   team: TeamId;
   role: PlayerRole;
+  posLabel: string;
+  jerseyNumber: number;
   isKeeper: boolean;
+  baseNx: number;
+  baseNz: number;
   homePos: THREE.Vector3;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -71,13 +75,13 @@ function matchClipForState(
   return undefined;
 }
 
-function createMarkers(): { selectionRing: THREE.Mesh; overheadMarker: THREE.Mesh } {
+function createMarkers(teamHex: number): { selectionRing: THREE.Mesh; overheadMarker: THREE.Mesh } {
   const ringGeo = new THREE.RingGeometry(0.55, 0.72, 32);
   ringGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.88,
     depthWrite: false,
   });
   const selectionRing = new THREE.Mesh(ringGeo, ringMat);
@@ -87,9 +91,9 @@ function createMarkers(): { selectionRing: THREE.Mesh; overheadMarker: THREE.Mes
   const triGeo = new THREE.ConeGeometry(0.18, 0.26, 3);
   triGeo.rotateX(Math.PI);
   const triMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
+    color: teamHex === 0xffffff ? 0xb4f82c : 0xffffff,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.94,
   });
   const overheadMarker = new THREE.Mesh(triGeo, triMat);
   overheadMarker.position.set(0, 2.15, 0);
@@ -99,25 +103,25 @@ function createMarkers(): { selectionRing: THREE.Mesh; overheadMarker: THREE.Mes
 }
 
 function createRiggedPlayerRig(
-  team: TeamId,
+  teamDef: TeamDef,
   isKeeper: boolean,
   variantSeed: number,
   playerTemplate: CustomPlayerModel
 ): PlayerRig {
-  const palette = TEAM_COLORS[team];
-  const jerseyHex = isKeeper ? palette.gkJersey : palette.jersey;
-  const shortsHex = isKeeper ? palette.gkShorts : palette.shorts;
-  const socksHex = isKeeper ? shortsHex : palette.socks;
+  const jerseyHex = hexToNum(isKeeper ? teamDef.gkJersey : teamDef.jersey);
+  const shortsHex = hexToNum(isKeeper ? teamDef.gkShorts : teamDef.shorts);
+  const socksHex = hexToNum(isKeeper ? teamDef.gkShorts : teamDef.socks);
+  const trimHex = hexToNum(teamDef.trim);
   const skinHex = SKIN_TONES[variantSeed % SKIN_TONES.length];
   const hairHex = HAIR_COLORS[(variantSeed * 3) % HAIR_COLORS.length];
 
   const root = new THREE.Group();
   const modelRoot = SkeletonUtils.clone(playerTemplate.scene);
 
-  // Clone materials per player so kit & skin colors are independent across all 10 players
   modelRoot.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
-    obj.castShadow = true;
+    const isHair = obj.name.toLowerCase().includes('hair');
+    obj.castShadow = !isHair;
     obj.receiveShadow = false;
     if (obj instanceof THREE.SkinnedMesh) {
       obj.frustumCulled = false;
@@ -129,13 +133,12 @@ function createRiggedPlayerRig(
         if (cloned.name === 'mat_kit_jersey') cloned.color.setHex(jerseyHex);
         else if (cloned.name === 'mat_kit_shorts') cloned.color.setHex(shortsHex);
         else if (cloned.name === 'mat_kit_socks') cloned.color.setHex(socksHex);
-        else if (cloned.name === 'mat_kit_trim') cloned.color.setHex(palette.trim);
+        else if (cloned.name === 'mat_kit_trim') cloned.color.setHex(trimHex);
         else if (cloned.name === 'mat_player_skin') cloned.color.setHex(skinHex);
         else if (cloned.name === 'mat_player_hair') cloned.color.setHex(hairHex);
 
         const lowerMat = cloned.name.toLowerCase();
-        const lowerObj = obj.name.toLowerCase();
-        if (lowerMat.includes('hair') || lowerObj.includes('hair') || lowerObj.includes('eyelash')) {
+        if (lowerMat.includes('hair') || isHair) {
           cloned.alphaTest = 0.45;
           cloned.transparent = false;
           cloned.side = THREE.DoubleSide;
@@ -177,7 +180,7 @@ function createRiggedPlayerRig(
     activeAnim = 'idle';
   }
 
-  const { selectionRing, overheadMarker } = createMarkers();
+  const { selectionRing, overheadMarker } = createMarkers(jerseyHex);
   root.add(selectionRing, overheadMarker);
 
   return {
@@ -193,19 +196,20 @@ function createRiggedPlayerRig(
 }
 
 function createProceduralPlayerRig(
-  team: TeamId,
+  teamDef: TeamDef,
   isKeeper: boolean,
   variantSeed: number
 ): PlayerRig {
-  const palette = TEAM_COLORS[team];
-  const jerseyHex = isKeeper ? palette.gkJersey : palette.jersey;
-  const shortsHex = isKeeper ? palette.gkShorts : palette.shorts;
+  const jerseyHex = hexToNum(isKeeper ? teamDef.gkJersey : teamDef.jersey);
+  const shortsHex = hexToNum(isKeeper ? teamDef.gkShorts : teamDef.shorts);
+  const socksHex = hexToNum(isKeeper ? teamDef.gkShorts : teamDef.socks);
+  const trimHex = hexToNum(teamDef.trim);
   const skinHex = SKIN_TONES[variantSeed % SKIN_TONES.length];
   const hairHex = HAIR_COLORS[(variantSeed * 3) % HAIR_COLORS.length];
 
   const matJersey = new THREE.MeshStandardMaterial({ color: jerseyHex, roughness: 0.58 });
   const matShorts = new THREE.MeshStandardMaterial({ color: shortsHex, roughness: 0.65 });
-  const matSocks = new THREE.MeshStandardMaterial({ color: isKeeper ? shortsHex : palette.socks, roughness: 0.65 });
+  const matSocks = new THREE.MeshStandardMaterial({ color: socksHex, roughness: 0.65 });
   const matSkin = new THREE.MeshStandardMaterial({ color: skinHex, roughness: 0.55 });
   const matHair = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.8 });
   const matBoot = new THREE.MeshStandardMaterial({ color: 0x181b20, roughness: 0.45, metalness: 0.1 });
@@ -225,7 +229,7 @@ function createProceduralPlayerRig(
 
   const collar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.085, 0.095, 0.07, 10),
-    new THREE.MeshStandardMaterial({ color: palette.trim, roughness: 0.5 })
+    new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.5 })
   );
   collar.position.set(0, 1.43, 0);
   bodyPivot.add(collar);
@@ -286,7 +290,7 @@ function createProceduralPlayerRig(
     }
   });
 
-  const { selectionRing, overheadMarker } = createMarkers();
+  const { selectionRing, overheadMarker } = createMarkers(jerseyHex);
   root.add(selectionRing, overheadMarker);
 
   return {
@@ -302,15 +306,30 @@ function createProceduralPlayerRig(
 }
 
 export function createPlayerRig(
-  team: TeamId,
+  teamDef: TeamDef,
   isKeeper: boolean,
   variantSeed: number,
   playerTemplate: CustomPlayerModel | null = null
 ): PlayerRig {
   if (playerTemplate && playerTemplate.animations.length > 0) {
-    return createRiggedPlayerRig(team, isKeeper, variantSeed, playerTemplate);
+    return createRiggedPlayerRig(teamDef, isKeeper, variantSeed, playerTemplate);
   }
-  return createProceduralPlayerRig(team, isKeeper, variantSeed);
+  return createProceduralPlayerRig(teamDef, isKeeper, variantSeed);
+}
+
+export function disposePlayerRig(rig: PlayerRig): void {
+  if (rig.mixer) {
+    rig.mixer.stopAllAction();
+  }
+  rig.root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (Array.isArray(obj.material)) {
+        obj.material.forEach((m) => m.dispose());
+      } else if (obj.material) {
+        obj.material.dispose();
+      }
+    }
+  });
 }
 
 function transitionToAnim(rig: PlayerRig, nextState: PlayerAnimState, fadeSeconds = 0.14): void {
@@ -344,7 +363,6 @@ export function updatePlayerAnimation(
   rig.root.position.copy(player.pos);
   rig.modelRoot.rotation.y = player.facing;
 
-  // Selection ring & overhead marker
   rig.selectionRing.visible = isSelected;
   rig.overheadMarker.visible = isSelected;
   if (isSelected) {
@@ -359,7 +377,6 @@ export function updatePlayerAnimation(
     player.diveTimer = Math.max(0, player.diveTimer - dt);
   }
 
-  // Rigged GLB AnimationMixer path
   if (rig.mixer) {
     let desired: PlayerAnimState = 'idle';
     if (player.diveTimer > 0 && rig.actions.dive) {
@@ -391,7 +408,6 @@ export function updatePlayerAnimation(
     return;
   }
 
-  // Procedural fallback path
   const proc = rig.procedural;
   if (!proc) return;
 

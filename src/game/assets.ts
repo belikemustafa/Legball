@@ -19,7 +19,8 @@ export interface LoadedAssets {
 function enableShadows(root: THREE.Object3D, cast: boolean, receive: boolean): void {
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      obj.castShadow = cast;
+      const isHair = obj.name.toLowerCase().includes('hair');
+      obj.castShadow = cast && !isHair;
       obj.receiveShadow = receive;
       if (obj instanceof THREE.SkinnedMesh) {
         obj.frustumCulled = false;
@@ -98,11 +99,12 @@ export async function loadGameAssets(
   const ledTexture = createLedBannerTexture();
   ledTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
+  const base = import.meta.env.BASE_URL;
   const [ballGltf, goalGltf, stadiumGltf, playerGltf] = await Promise.all([
-    loadOptionalGLB(loader, '/models/football.glb'),
-    loadOptionalGLB(loader, '/models/goal.glb'),
-    loadOptionalGLB(loader, '/models/stadium.glb'),
-    loadOptionalGLB(loader, '/models/player.glb'),
+    loadOptionalGLB(loader, `${base}models/football.glb`),
+    loadOptionalGLB(loader, `${base}models/goal.glb`),
+    loadOptionalGLB(loader, `${base}models/stadium.glb`),
+    loadOptionalGLB(loader, `${base}models/player.glb`),
   ]);
 
   const football = ballGltf ? ballGltf.scene : buildFallbackBall();

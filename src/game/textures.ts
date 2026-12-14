@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PITCH_LENGTH, PITCH_WIDTH } from './constants';
 
 /**
  * Generates a high-resolution mowed-grass pitch texture with regulation white markings.
@@ -11,17 +12,14 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
 
-  // Pitch occupies inner margin (leave grass border outside the touchlines)
   const padX = 110;
   const padY = 82;
   const fieldW = width - padX * 2;
   const fieldH = height - padY * 2;
 
-  // Base deep grass outside lines
   ctx.fillStyle = '#2d6e1d';
   ctx.fillRect(0, 0, width, height);
 
-  // 16 alternating mowed grass bands across the pitch length
   const numStripes = 16;
   const stripeW = fieldW / numStripes;
   for (let i = 0; i < numStripes; i++) {
@@ -30,7 +28,6 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
     ctx.fillRect(x, 0, stripeW + 1, height);
   }
 
-  // Subtle organic turf grain noise
   ctx.save();
   for (let i = 0; i < 16000; i++) {
     const gx = Math.random() * width;
@@ -40,9 +37,8 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  // Regulation pitch lines scaled to 84m x 52m
-  const pxPerMeterX = fieldW / 84;
-  const pxPerMeterY = fieldH / 52;
+  const pxPerMeterX = fieldW / PITCH_LENGTH;
+  const pxPerMeterY = fieldH / PITCH_WIDTH;
   const cx = width / 2;
   const cy = height / 2;
 
@@ -50,50 +46,42 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   ctx.fillStyle = 'rgba(246, 250, 246, 0.94)';
   ctx.lineWidth = 4.2;
 
-  // Outer boundary
   ctx.strokeRect(padX, padY, fieldW, fieldH);
 
-  // Halfway line
   ctx.beginPath();
   ctx.moveTo(cx, padY);
   ctx.lineTo(cx, padY + fieldH);
   ctx.stroke();
 
-  // Center circle (radius 8.5m) & spot
   ctx.beginPath();
-  ctx.ellipse(cx, cy, 8.5 * pxPerMeterX, 8.5 * pxPerMeterY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, 9.15 * pxPerMeterX, 9.15 * pxPerMeterY, 0, 0, Math.PI * 2);
   ctx.stroke();
 
   ctx.beginPath();
   ctx.arc(cx, cy, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Helper for both penalty boxes
   const drawPenaltySide = (isRight: boolean) => {
     const dir = isRight ? -1 : 1;
     const goalX = isRight ? padX + fieldW : padX;
 
-    // 16.5m penalty area (width 34m)
-    const penDepth = 13.8 * pxPerMeterX;
-    const penHalfH = 15.5 * pxPerMeterY;
+    const penDepth = 16.0 * pxPerMeterX;
+    const penHalfH = 18.0 * pxPerMeterY;
     const penX = isRight ? goalX - penDepth : goalX;
     ctx.strokeRect(penX, cy - penHalfH, penDepth, penHalfH * 2);
 
-    // 5.5m 6-yard goal area (width 15m)
-    const sixDepth = 5.0 * pxPerMeterX;
-    const sixHalfH = 7.4 * pxPerMeterY;
+    const sixDepth = 5.5 * pxPerMeterX;
+    const sixHalfH = 8.4 * pxPerMeterY;
     const sixX = isRight ? goalX - sixDepth : goalX;
     ctx.strokeRect(sixX, cy - sixHalfH, sixDepth, sixHalfH * 2);
 
-    // Penalty spot
-    const spotX = goalX + dir * (9.5 * pxPerMeterX);
+    const spotX = goalX + dir * (11.0 * pxPerMeterX);
     ctx.beginPath();
     ctx.arc(spotX, cy, 4.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Penalty arc (outside 16.5m box)
-    const arcRadiusX = 7.8 * pxPerMeterX;
-    const arcRadiusY = 7.8 * pxPerMeterY;
+    const arcRadiusX = 8.8 * pxPerMeterX;
+    const arcRadiusY = 8.8 * pxPerMeterY;
     const dx = Math.abs((goalX + dir * penDepth) - spotX);
     const angle = Math.acos(Math.min(0.99, dx / arcRadiusX));
     ctx.beginPath();
@@ -108,7 +96,6 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   drawPenaltySide(false);
   drawPenaltySide(true);
 
-  // Corner arcs
   const cornerR = 1.4 * pxPerMeterX;
   const corners: Array<[number, number, number, number]> = [
     [padX, padY, 0, Math.PI * 0.5],
@@ -130,7 +117,7 @@ export function createPitchTexture(maxAnisotropy = 8): THREE.CanvasTexture {
 }
 
 /**
- * Generates an illuminated cyan/blue/magenta LED stadium perimeter & ribbon texture.
+ * Generates an illuminated stadium perimeter & ribbon LED banner texture.
  */
 export function createLedBannerTexture(): THREE.CanvasTexture {
   const width = 1024;
@@ -141,17 +128,15 @@ export function createLedBannerTexture(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
 
   const grad = ctx.createLinearGradient(0, 0, width, 0);
-  grad.addColorStop(0.0, '#1aa7ec');
-  grad.addColorStop(0.22, '#4adede');
-  grad.addColorStop(0.45, '#6a48e8');
-  grad.addColorStop(0.68, '#b537c2');
-  grad.addColorStop(0.86, '#3875f5');
-  grad.addColorStop(1.0, '#1aa7ec');
+  grad.addColorStop(0.0, '#0ea5e9');
+  grad.addColorStop(0.28, '#14b8a6');
+  grad.addColorStop(0.54, '#84cc16');
+  grad.addColorStop(0.78, '#2563eb');
+  grad.addColorStop(1.0, '#0ea5e9');
 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
 
-  // Diagonal light streaks for broadcast LED motion feel
   ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
   for (let x = -64; x < width + 64; x += 128) {
     ctx.beginPath();
@@ -163,7 +148,6 @@ export function createLedBannerTexture(): THREE.CanvasTexture {
     ctx.fill();
   }
 
-  // Subtle horizontal pixel scanline glow
   ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
   ctx.fillRect(0, 8, width, 5);
   ctx.fillRect(0, height - 13, width, 5);

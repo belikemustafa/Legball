@@ -3,116 +3,347 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pitch Pro 3D | Three.js Football Prototype</title>
+    <title>LEGBALL | 11v11 Football</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <main id="game-root">
-      <h1 class="visually-hidden">Three.js 3D Football Prototype</h1>
+      <h1 class="visually-hidden">Legball 11v11 3D Football</h1>
 
       <canvas
         id="game-canvas"
         role="application"
-        aria-label="3D football match pitch — WASD to move, Shift to sprint, Space to shoot or tackle, Click to pass or switch player"
+        aria-label="3D 11v11 football match pitch — WASD to move, Shift to sprint, Space to shoot or tackle, Click to pass or switch player"
         tabindex="0"
       ></canvas>
 
-      <!-- Top-left Broadcast Scoreboard -->
-      <header class="scoreboard" aria-label="Match scoreboard">
-        <div class="scoreboard-teams">
-          <span class="team-name team-home">HOME</span>
-          <span class="score-readout" id="score-readout" aria-label="Score">0 - 0</span>
-          <span class="team-name team-away">AWAY</span>
+      <!-- ================= MAIN MENU OVERLAY ================= -->
+      <section id="screen-home" class="menu-screen" aria-label="Main Menu">
+        <div class="menu-scrim" aria-hidden="true"></div>
+
+        <header class="menu-topbar">
+          <div class="brand-lockup">
+            <svg class="brand-mark" viewBox="0 0 36 28" aria-hidden="true">
+              <rect x="1.5" y="1.5" width="33" height="25" rx="2" fill="none" stroke="currentColor" stroke-width="2.2" />
+              <line x1="18" y1="1.5" x2="18" y2="26.5" stroke="currentColor" stroke-width="1.8" />
+              <circle cx="18" cy="14" r="5" fill="none" stroke="#b4f82c" stroke-width="2" />
+              <rect x="1.5" y="8" width="5.5" height="12" fill="none" stroke="currentColor" stroke-width="1.8" />
+              <rect x="29" y="8" width="5.5" height="12" fill="none" stroke="currentColor" stroke-width="1.8" />
+            </svg>
+            <div class="brand-text">
+              <span class="brand-title">LEGBALL</span>
+              <span class="brand-sub">11V11 MATCHDAY EDITION</span>
+            </div>
+          </div>
+
+          <button type="button" id="menu-btn-mute" class="fc-btn fc-btn-subtle" aria-pressed="false">
+            AUDIO: ON
+          </button>
+        </header>
+
+        <div class="home-body">
+          <nav class="home-tiles" aria-label="Game Modes">
+            <button type="button" class="fc-tile fc-tile-featured" data-nav="kickoff">
+              <span class="tile-kicker">MATCHDAY</span>
+              <span class="tile-title">KICK OFF</span>
+              <span class="tile-desc">Select teams, jerseys, formations &amp; tactics</span>
+            </button>
+
+            <button type="button" class="fc-tile" data-nav="quick">
+              <span class="tile-kicker">INSTANT 11V11</span>
+              <span class="tile-title">QUICK MATCH</span>
+              <span class="tile-desc">Jump straight into the current matchup</span>
+            </button>
+
+            <button type="button" class="fc-tile" data-nav="tactics">
+              <span class="tile-kicker">SQUAD SHAPE</span>
+              <span class="tile-title">TEAM MANAGEMENT</span>
+              <span class="tile-desc">5 formations, depth, width &amp; pressing</span>
+            </button>
+
+            <button type="button" class="fc-tile" data-nav="settings">
+              <span class="tile-kicker">RULES &amp; INPUTS</span>
+              <span class="tile-title">MATCH SETTINGS</span>
+              <span class="tile-desc">Match length, AI difficulty &amp; controls</span>
+            </button>
+          </nav>
+
+          <aside class="home-matchup-card" aria-label="Current Matchup">
+            <div class="matchup-eyebrow">NEXT FIXTURE · 11V11</div>
+            <div class="matchup-row" id="home-preview-strip">
+              <!-- Populated by menu.ts -->
+            </div>
+          </aside>
         </div>
-        <div class="scoreboard-time" id="match-clock">TIME: 00:00</div>
-        <div class="scoreboard-badge">THREE.JS 3D PROTOTYPE</div>
-      </header>
-
-      <!-- Top-right Utility Controls -->
-      <div class="top-controls" role="toolbar" aria-label="Game controls">
-        <button type="button" id="btn-camera" class="hud-btn" aria-pressed="false">
-          Cam: Broadcast
-        </button>
-        <button type="button" id="btn-mute" class="hud-btn" aria-pressed="false">
-          SFX: On
-        </button>
-        <button type="button" id="btn-help" class="hud-btn">
-          Controls
-        </button>
-      </div>
-
-      <!-- Center Match Banner -->
-      <div class="match-banner" id="match-banner" hidden aria-hidden="true">
-        <div class="banner-title" id="banner-title">GOAL!</div>
-        <div class="banner-sub" id="banner-sub">HOME SCORES</div>
-      </div>
-
-      <!-- Bottom-left Stamina & Keybind Hints -->
-      <section class="hud-bottom-left" aria-label="Player stamina and controls">
-        <div class="stamina-label">Stamina</div>
-        <div
-          class="stamina-track"
-          role="progressbar"
-          aria-label="Player stamina"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="100"
-          id="stamina-track"
-        >
-          <div class="stamina-fill" id="stamina-fill"></div>
-        </div>
-        <p class="controls-hint">
-          WASD: Move | SPACE: Shoot | SHIFT: Sprint | CLICK: Pass
-        </p>
       </section>
 
-      <!-- Bottom-right Shot Power & Tactical Minimap -->
-      <aside class="hud-bottom-right" aria-label="Shot power and tactical minimap">
-        <div
-          class="power-track"
-          role="progressbar"
-          aria-label="Shot power"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="0"
-          id="power-track"
-        >
-          <div class="power-fill" id="power-fill"></div>
-          <div class="power-marker" id="power-marker"></div>
-        </div>
-        <div class="minimap-frame">
-          <canvas
-            id="minimap-canvas"
-            width="220"
-            height="136"
-            role="img"
-            aria-label="Tactical 2D pitch minimap showing players and ball"
-          ></canvas>
-        </div>
-      </aside>
+      <!-- ================= PRE-MATCH KICK OFF HUB ================= -->
+      <section id="screen-lobby" class="menu-screen" hidden aria-label="Kick Off Setup">
+        <div class="lobby-backdrop" aria-hidden="true"></div>
 
-      <!-- Screen-reader match announcements -->
+        <div class="lobby-shell">
+          <header class="lobby-header">
+            <div class="lobby-title-block">
+              <span class="lobby-kicker">KICK OFF</span>
+              <h2 class="lobby-heading">MATCH PREPARATION</h2>
+            </div>
+
+            <div class="fc-tablist" role="tablist" aria-label="Match setup sections">
+              <button
+                type="button"
+                role="tab"
+                id="tab-teams"
+                class="fc-tab"
+                aria-selected="true"
+                tabindex="0"
+                data-tab="teams"
+              >
+                TEAM SELECT
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-tactics"
+                class="fc-tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-tab="tactics"
+              >
+                TACTICS
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="tab-settings"
+                class="fc-tab"
+                aria-selected="false"
+                tabindex="-1"
+                data-tab="settings"
+              >
+                MATCH SETTINGS
+              </button>
+            </div>
+          </header>
+
+          <!-- PANEL 1: TEAM SELECT -->
+          <div class="lobby-panel" id="panel-teams" role="tabpanel" aria-labelledby="tab-teams">
+            <div class="teams-grid">
+              <article class="team-card" id="home-team-card" aria-label="Home team selection"></article>
+
+              <div class="teams-vs-col">
+                <div class="vs-badge">VS</div>
+                <button type="button" id="btn-swap-teams" class="fc-btn fc-btn-subtle">SWAP SIDES</button>
+                <button type="button" id="btn-random-teams" class="fc-btn fc-btn-subtle">RANDOMIZE</button>
+                <div id="kit-clash-banner" class="clash-banner" hidden>
+                  <span>KIT CLASH DETECTED</span>
+                  <button type="button" id="btn-fix-clash" class="fc-btn fc-btn-small">AUTO-RESOLVE</button>
+                </div>
+              </div>
+
+              <article class="team-card" id="away-team-card" aria-label="Away team selection"></article>
+            </div>
+          </div>
+
+          <!-- PANEL 2: TACTICS -->
+          <div class="lobby-panel" id="panel-tactics" role="tabpanel" aria-labelledby="tab-tactics" hidden>
+            <div class="tactics-layout">
+              <div class="tactics-pitch-wrap">
+                <div class="tactics-pitch-header">
+                  <span id="tactics-club-label">CRIMSON UNITED · 11-A-SIDE</span>
+                  <span id="tactics-formation-badge" class="lime-tag">4-3-3</span>
+                </div>
+                <canvas
+                  id="tactics-board-canvas"
+                  width="360"
+                  height="470"
+                  role="img"
+                  aria-label="11-player tactical formation pitch diagram"
+                ></canvas>
+              </div>
+
+              <div class="tactics-controls-col">
+                <div class="control-group">
+                  <div class="group-label">FORMATION</div>
+                  <div class="chip-row" id="formation-chips"></div>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-label">TACTICAL GAMEPLAN (HOTKEYS 1–5 IN MATCH)</div>
+                  <div class="style-list" id="tactic-style-list"></div>
+                  <p class="style-desc" id="tactic-style-desc"></p>
+                </div>
+
+                <div class="control-group sliders-grid">
+                  <label class="fc-slider-row" for="slider-depth">
+                    <span class="slider-meta">
+                      <span>DEFENSIVE DEPTH</span>
+                      <strong id="val-depth">55</strong>
+                    </span>
+                    <input type="range" id="slider-depth" min="15" max="90" step="1" value="55" />
+                  </label>
+
+                  <label class="fc-slider-row" for="slider-width">
+                    <span class="slider-meta">
+                      <span>TEAM WIDTH</span>
+                      <strong id="val-width">55</strong>
+                    </span>
+                    <input type="range" id="slider-width" min="25" max="90" step="1" value="55" />
+                  </label>
+
+                  <label class="fc-slider-row" for="slider-press">
+                    <span class="slider-meta">
+                      <span>PRESSING INTENSITY</span>
+                      <strong id="val-press">55</strong>
+                    </span>
+                    <input type="range" id="slider-press" min="15" max="95" step="1" value="55" />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PANEL 3: MATCH SETTINGS -->
+          <div class="lobby-panel" id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+            <div class="settings-grid">
+              <div class="settings-card">
+                <h3 class="settings-title">MATCH RULES</h3>
+
+                <div class="control-group">
+                  <div class="group-label">MATCH LENGTH</div>
+                  <div class="chip-row" id="duration-chips"></div>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-label">AI DIFFICULTY</div>
+                  <div class="chip-row" id="difficulty-chips"></div>
+                </div>
+
+                <div class="control-group">
+                  <div class="group-label">CAMERA ANGLE</div>
+                  <div class="chip-row" id="camera-chips"></div>
+                </div>
+              </div>
+
+              <div class="settings-card">
+                <h3 class="settings-title">CONTROLS</h3>
+                <dl class="keybind-table">
+                  <div><dt>Move</dt><dd><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or Arrows</dd></div>
+                  <div><dt>Sprint</dt><dd>Hold <kbd>Shift</kbd></dd></div>
+                  <div><dt>Aim Pass / Shot</dt><dd>Mouse Cursor</dd></div>
+                  <div><dt>Pass / Switch Player</dt><dd><kbd>Left Click</kbd> (or <kbd>Q</kbd>)</dd></div>
+                  <div><dt>Shoot / Tackle</dt><dd>Hold &amp; Release <kbd>Space</kbd></dd></div>
+                  <div><dt>Quick Tactics</dt><dd><kbd>1</kbd>–<kbd>5</kbd> Live D-Pad Presets</dd></div>
+                  <div><dt>Pause &amp; Tactics</dt><dd><kbd>Esc</kbd></dd></div>
+                </dl>
+              </div>
+            </div>
+          </div>
+
+          <footer class="lobby-footer">
+            <button type="button" id="btn-lobby-back" class="fc-btn fc-btn-subtle">BACK TO MENU</button>
+            <div class="lobby-summary" id="lobby-summary"></div>
+            <button type="button" id="btn-play-match" class="fc-btn fc-btn-primary">PLAY MATCH</button>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================= IN-MATCH BROADCAST HUD ================= -->
+      <div id="match-hud" hidden>
+        <header class="broadcast-scorebug" aria-label="Match scoreboard">
+          <div class="scorebug-main">
+            <span class="bug-swatch" id="hud-home-swatch"></span>
+            <span class="bug-code" id="hud-home-code">RED</span>
+            <span class="bug-score" id="score-readout" aria-label="Score">0 - 0</span>
+            <span class="bug-code" id="hud-away-code">BLU</span>
+            <span class="bug-swatch" id="hud-away-swatch"></span>
+            <span class="bug-clock" id="match-clock">00:00</span>
+          </div>
+          <div class="scorebug-tactic" id="hud-tactic-tag">4-3-3 · BALANCED</div>
+        </header>
+
+        <div class="top-controls" role="toolbar" aria-label="Match controls">
+          <button type="button" id="btn-camera" class="fc-btn fc-btn-hud" aria-pressed="false">CAM: BROADCAST</button>
+          <button type="button" id="btn-mute" class="fc-btn fc-btn-hud" aria-pressed="false">SFX: ON</button>
+          <button type="button" id="btn-pause" class="fc-btn fc-btn-hud">PAUSE</button>
+        </div>
+
+        <div class="tactic-toast" id="tactic-toast" hidden>4-3-3 · HIGH PRESS</div>
+
+        <div class="match-banner" id="match-banner" hidden aria-hidden="true">
+          <div class="banner-title" id="banner-title">GOAL!</div>
+          <div class="banner-sub" id="banner-sub">CRIMSON UNITED SCORES</div>
+        </div>
+
+        <section class="hud-bottom-left" aria-label="Active player and stamina">
+          <div class="active-player-pill" id="hud-active-player">#9 ST · CRIMSON UNITED</div>
+          <div
+            class="stamina-track"
+            role="progressbar"
+            aria-label="Player stamina"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="100"
+            id="stamina-track"
+          >
+            <div class="stamina-fill" id="stamina-fill"></div>
+          </div>
+          <p class="controls-hint">
+            1–5: Tactics | WASD: Move | SHIFT: Sprint | CLICK: Pass | SPACE: Shoot
+          </p>
+        </section>
+
+        <aside class="hud-bottom-right" aria-label="Shot power and tactical minimap">
+          <div
+            class="power-track"
+            role="progressbar"
+            aria-label="Shot power"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="0"
+            id="power-track"
+          >
+            <div class="power-fill" id="power-fill"></div>
+            <div class="power-marker" id="power-marker"></div>
+          </div>
+          <div class="minimap-frame">
+            <canvas
+              id="minimap-canvas"
+              width="230"
+              height="142"
+              role="img"
+              aria-label="22-player tactical pitch minimap"
+            ></canvas>
+          </div>
+        </aside>
+      </div>
+
       <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
     </main>
 
-    <!-- Native Modal Dialog for Pause / Help / Reset -->
+    <!-- Native Modal Dialog for Pause / Mid-Match Tactics / Full-Time -->
     <dialog id="match-dialog" aria-labelledby="dialog-title">
       <div class="dialog-card">
-        <h2 id="dialog-title">Match Controls &amp; Options</h2>
-        <ul class="dialog-controls-list">
-          <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or Arrow Keys</li>
-          <li><strong>Sprint:</strong> Hold <kbd>Shift</kbd></li>
-          <li><strong>Aim:</strong> Move Mouse Cursor on Pitch</li>
-          <li><strong>Pass / Switch Player:</strong> <kbd>Left Click</kbd> (or <kbd>Q</kbd> to switch)</li>
-          <li><strong>Shoot / Tackle:</strong> Hold <kbd>Space</kbd> to charge power, release to kick</li>
-          <li><strong>Pause / Menu:</strong> <kbd>Esc</kbd></li>
-        </ul>
+        <div class="dialog-header">
+          <span class="lobby-kicker" id="dialog-kicker">MATCH PAUSED</span>
+          <h2 id="dialog-title">PAUSE MENU</h2>
+        </div>
+
+        <div class="dialog-tactics-box">
+          <div class="group-label">LIVE FORMATION</div>
+          <div class="chip-row" id="pause-formation-chips"></div>
+          <div class="group-label" style="margin-top: 12px">LIVE TACTICAL STYLE</div>
+          <div class="chip-row" id="pause-style-chips"></div>
+        </div>
+
         <div class="dialog-actions">
-          <button type="button" id="btn-reset-match" class="hud-btn hud-btn-accent">
-            Restart Match
-          </button>
-          <button type="button" id="btn-resume" class="hud-btn">
-            Resume
-          </button>
+          <button type="button" id="btn-exit-menu" class="fc-btn fc-btn-subtle">EXIT TO MENU</button>
+          <button type="button" id="btn-reset-match" class="fc-btn fc-btn-subtle">RESTART</button>
+          <button type="button" id="btn-resume" class="fc-btn fc-btn-primary">RESUME</button>
         </div>
       </div>
     </dialog>
