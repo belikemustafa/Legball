@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vite/
+*.local
+*.log
+*.blend1
+*.blend2
+blender/mixamo_fbx/*.fbx
+.DS_Store
+Thumbs.db

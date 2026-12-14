@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pitch Pro 3D | Three.js Football Prototype</title>
+  </head>
+  <body>
+    <main id="game-root">
+      <h1 class="visually-hidden">Three.js 3D Football Prototype</h1>
+
+      <canvas
+        id="game-canvas"
+        role="application"
+        aria-label="3D football match pitch — WASD to move, Shift to sprint, Space to shoot or tackle, Click to pass or switch player"
+        tabindex="0"
+      ></canvas>
+
+      <!-- Top-left Broadcast Scoreboard -->
+      <header class="scoreboard" aria-label="Match scoreboard">
+        <div class="scoreboard-teams">
+          <span class="team-name team-home">HOME</span>
+          <span class="score-readout" id="score-readout" aria-label="Score">0 - 0</span>
+          <span class="team-name team-away">AWAY</span>
+        </div>
+        <div class="scoreboard-time" id="match-clock">TIME: 00:00</div>
+        <div class="scoreboard-badge">THREE.JS 3D PROTOTYPE</div>
+      </header>
+
+      <!-- Top-right Utility Controls -->
+      <div class="top-controls" role="toolbar" aria-label="Game controls">
+        <button type="button" id="btn-camera" class="hud-btn" aria-pressed="false">
+          Cam: Broadcast
+        </button>
+        <button type="button" id="btn-mute" class="hud-btn" aria-pressed="false">
+          SFX: On
+        </button>
+        <button type="button" id="btn-help" class="hud-btn">
+          Controls
+        </button>
+      </div>
+
+      <!-- Center Match Banner -->
+      <div class="match-banner" id="match-banner" hidden aria-hidden="true">
+        <div class="banner-title" id="banner-title">GOAL!</div>
+        <div class="banner-sub" id="banner-sub">HOME SCORES</div>
+      </div>
+
+      <!-- Bottom-left Stamina & Keybind Hints -->
+      <section class="hud-bottom-left" aria-label="Player stamina and controls">
+        <div class="stamina-label">Stamina</div>
+        <div
+          class="stamina-track"
+          role="progressbar"
+          aria-label="Player stamina"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="100"
+          id="stamina-track"
+        >
+          <div class="stamina-fill" id="stamina-fill"></div>
+        </div>
+        <p class="controls-hint">
+          WASD: Move | SPACE: Shoot | SHIFT: Sprint | CLICK: Pass
+        </p>
+      </section>
+
+      <!-- Bottom-right Shot Power & Tactical Minimap -->
+      <aside class="hud-bottom-right" aria-label="Shot power and tactical minimap">
+        <div
+          class="power-track"
+          role="progressbar"
+          aria-label="Shot power"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          id="power-track"
+        >
+          <div class="power-fill" id="power-fill"></div>
+          <div class="power-marker" id="power-marker"></div>
+        </div>
+        <div class="minimap-frame">
+          <canvas
+            id="minimap-canvas"
+            width="220"
+            height="136"
+            role="img"
+            aria-label="Tactical 2D pitch minimap showing players and ball"
+          ></canvas>
+        </div>
+      </aside>
+
+      <!-- Screen-reader match announcements -->
+      <div id="sr-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+    </main>
+
+    <!-- Native Modal Dialog for Pause / Help / Reset -->
+    <dialog id="match-dialog" aria-labelledby="dialog-title">
+      <div class="dialog-card">
+        <h2 id="dialog-title">Match Controls &amp; Options</h2>
+        <ul class="dialog-controls-list">
+          <li><strong>Move:</strong> <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or Arrow Keys</li>
+          <li><strong>Sprint:</strong> Hold <kbd>Shift</kbd></li>
+          <li><strong>Aim:</strong> Move Mouse Cursor on Pitch</li>
+          <li><strong>Pass / Switch Player:</strong> <kbd>Left Click</kbd> (or <kbd>Q</kbd> to switch)</li>
+          <li><strong>Shoot / Tackle:</strong> Hold <kbd>Space</kbd> to charge power, release to kick</li>
+          <li><strong>Pause / Menu:</strong> <kbd>Esc</kbd></li>
+        </ul>
+        <div class="dialog-actions">
+          <button type="button" id="btn-reset-match" class="hud-btn hud-btn-accent">
+            Restart Match
+          </button>
+          <button type="button" id="btn-resume" class="hud-btn">
+            Resume
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
